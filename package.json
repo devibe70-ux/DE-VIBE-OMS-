@@ -1,7 +1,7 @@
 {
   "name": "orderflow-oms-devibe",
   "version": "1.0.0",
-  "description": "OrderFlow by DE VIBE — Local-First Social Commerce OMS for WhatsApp, Instagram & Facebook",
+  "description": "OrderFlow by DE VIBE — Open Source, India DPDP-Compliant Social Commerce OMS for WhatsApp, Instagram & Facebook",
   "type": "module",
   "main": "server.mjs",
   "scripts": {
@@ -9,5 +9,5 @@
     "test": "node scripts/smoke_test.mjs"
   },
   "author": "DE VIBE",
-  "license": "PROPRIETARY"
+  "license": "MIT"
 }

@@ -33,9 +33,10 @@ export const BRAND_LOCK = Object.freeze({
   productName: 'OrderFlow',
   vendor: 'DE VIBE',
   tagline: 'Manage your orders better.',
-  licenseType: 'Proprietary Commercial License — DE VIBE',
-  dpdpMode: 'Local-First On-Premise Storage (DPDP Safe)',
-  rebrandAllowed: false
+  licenseType: 'Open Source — MIT License (DE VIBE)',
+  dpdpMode: 'India Local-First Storage (DPDP Act 2023 Compliant)',
+  dataResidency: 'India (On-Device / Local Server Only)',
+  rebrandAllowed: true
 });
 
 function ensureDirs() {
@@ -671,7 +672,17 @@ function buildSeedData() {
         accent: 'purple'
       },
       upiId: 'devibe@upi',
-      businessPhone: '+91 93284 12916'
+      businessPhone: '+91 93284 12916',
+      compliance: {
+        dataResidency: 'India (On-Device / Local Server Only)',
+        businessLegalName: 'DE VIBE',
+        businessGstin: '',
+        grievanceOfficerName: 'Data Protection Officer',
+        grievanceOfficerEmail: '',
+        grievanceOfficerPhone: '+91 93284 12916',
+        retentionDays: 365,
+        consentNoticeText: 'Privacy Notice (DPDP Act 2023): We use your name, contact, and delivery details solely to process your order, share delivery updates, and issue GST/billing records. Reply ERASE anytime to anonymize personal details once delivered.'
+      }
     }
   };
 }

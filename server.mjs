@@ -262,6 +262,8 @@ const server = http.createServer(async (req, res) => {
         courierPartner: String(body.courierPartner || '').trim().slice(0, 60),
         trackingNumber: String(body.trackingNumber || '').trim().slice(0, 80),
         notes: String(body.notes || '').trim().slice(0, 600),
+        dpdpConsent: body.dpdpConsent !== undefined ? Boolean(body.dpdpConsent) : true,
+        dpdpConsentAt: nowIso,
         archived: false,
         updatedAt: nowIso,
         timeline: [
@@ -497,8 +499,96 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.upiId !== undefined) db.settings.upiId = String(body.upiId).trim().slice(0, 80);
       if (body.businessPhone !== undefined) db.settings.businessPhone = String(body.businessPhone).trim().slice(0, 30);
+      if (body.compliance && typeof body.compliance === 'object') {
+        db.settings.compliance = db.settings.compliance || {};
+        db.settings.compliance.dataResidency = 'India (On-Device / Local Server Only)';
+        if (body.compliance.businessLegalName !== undefined) {
+          db.settings.compliance.businessLegalName = String(body.compliance.businessLegalName).trim().slice(0, 120);
+        }
+        if (body.compliance.businessGstin !== undefined) {
+          db.settings.compliance.businessGstin = String(body.compliance.businessGstin).trim().toUpperCase().slice(0, 20);
+        }
+        if (body.compliance.grievanceOfficerName !== undefined) {
+          db.settings.compliance.grievanceOfficerName = String(body.compliance.grievanceOfficerName).trim().slice(0, 100);
+        }
+        if (body.compliance.grievanceOfficerEmail !== undefined) {
+          db.settings.compliance.grievanceOfficerEmail = String(body.compliance.grievanceOfficerEmail).trim().slice(0, 120);
+        }
+        if (body.compliance.grievanceOfficerPhone !== undefined) {
+          db.settings.compliance.grievanceOfficerPhone = String(body.compliance.grievanceOfficerPhone).trim().slice(0, 30);
+        }
+        if (body.compliance.retentionDays !== undefined) {
+          db.settings.compliance.retentionDays = Math.max(30, Math.min(2920, Math.round(Number(body.compliance.retentionDays) || 365)));
+        }
+        if (body.compliance.consentNoticeText !== undefined) {
+          db.settings.compliance.consentNoticeText = String(body.compliance.consentNoticeText).trim().slice(0, 600);
+        }
+      }
       saveDb(db);
       sendJson(res, 200, { settings: db.settings, state: buildStatePayload(db) });
+      return;
+    }
+
+    // --- DPDP ACT 2023: RIGHT TO ACCESS (EXPORT) & RIGHT TO ERASURE (ANONYMIZE PII) ---
+    if (req.method === 'GET' && pathname === '/api/customers/export') {
+      const targetKey = String(url.searchParams.get('key') || '').trim().toLowerCase();
+      if (!targetKey) return sendError(res, 400, 'Customer key is required.');
+      const db = getDb();
+      const matchingOrders = (db.orders || []).filter(o =>
+        [o.contact, o.socialHandle, o.customerName].some(v => String(v || '').toLowerCase() === targetKey)
+      );
+      const matchingInbox = (db.inbox || []).filter(m =>
+        [m.contact, m.socialHandle, m.senderName].some(v => String(v || '').toLowerCase() === targetKey)
+      );
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        complianceAct: 'Digital Personal Data Protection Act, 2023 (India) — Section 11 Data Access',
+        dataResidency: 'India (Local On-Device Storage)',
+        grievanceOfficer: db.settings?.compliance || {},
+        orders: matchingOrders,
+        inboxMessages: matchingInbox
+      };
+      const buf = Buffer.from(JSON.stringify(payload, null, 2), 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="DPDP_Customer_Export_${Date.now()}.json"`
+      });
+      res.end(buf);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/customers/erase') {
+      const body = await readJsonBody(req);
+      const targetKey = String(body.key || '').trim().toLowerCase();
+      if (!targetKey) return sendError(res, 400, 'Customer key is required.');
+      const db = getDb();
+      let scrubbedOrders = 0;
+      const nowIso = new Date().toISOString();
+      for (const o of db.orders || []) {
+        const matches = [o.contact, o.socialHandle, o.customerName].some(v => String(v || '').toLowerCase() === targetKey);
+        if (matches) {
+          o.customerName = 'Erased Customer (DPDP)';
+          o.contact = '';
+          o.socialHandle = '';
+          o.notes = '[PII erased per DPDP Act 2023 Section 12; financial record retained for GST compliance]';
+          o.dpdpErasedAt = nowIso;
+          o.updatedAt = nowIso;
+          scrubbedOrders++;
+        }
+      }
+      let scrubbedInbox = 0;
+      for (const m of db.inbox || []) {
+        const matches = [m.contact, m.socialHandle, m.senderName].some(v => String(v || '').toLowerCase() === targetKey);
+        if (matches) {
+          m.senderName = 'Erased Customer (DPDP)';
+          m.contact = '';
+          m.socialHandle = '';
+          m.message = '[Message PII erased per DPDP Act 2023]';
+          scrubbedInbox++;
+        }
+      }
+      saveDb(db);
+      sendJson(res, 200, { erased: true, scrubbedOrders, scrubbedInbox, state: buildStatePayload(db) });
       return;
     }
 

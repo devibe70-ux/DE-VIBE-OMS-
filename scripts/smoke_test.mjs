@@ -32,12 +32,13 @@ async function runTests() {
     const base = `http://127.0.0.1:${TEST_PORT}`;
     await waitForServer(`${base}/api/state`);
 
-    // 1. State & Brand lock
+    // 1. State & Open Source + DPDP info
     const stateRes = await fetch(`${base}/api/state`);
     const state = await stateRes.json();
     assert.strictEqual(state.brandLock.productName, 'OrderFlow');
     assert.strictEqual(state.brandLock.vendor, 'DE VIBE');
-    assert.strictEqual(state.brandLock.rebrandAllowed, false);
+    assert.strictEqual(state.brandLock.rebrandAllowed, true);
+    assert.ok(state.settings.compliance.dataResidency.includes('India'));
     assert.ok(Array.isArray(state.orders) && state.orders.length > 0);
 
     // 2. WhatsApp OTP flow
@@ -143,6 +144,23 @@ async function runTests() {
     const xlsxBuf = Buffer.from(await fetch(`${base}/api/export/xlsx`).then(r => r.arrayBuffer()));
     assert.strictEqual(xlsxBuf.slice(0, 2).toString('utf8'), 'PK');
     assert.ok(xlsxBuf.length > 1000);
+
+    // 7. DPDP Act 2023 Right to Access & Right to Erasure
+    const dpdpExport = await fetch(`${base}/api/customers/export?key=9825099887`).then(r => r.json());
+    assert.ok(dpdpExport.orders.length >= 1);
+    assert.ok(dpdpExport.complianceAct.includes('2023'));
+
+    const dpdpErase = await fetch(`${base}/api/customers/erase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: '9825099887' })
+    }).then(r => r.json());
+    assert.strictEqual(dpdpErase.erased, true);
+    assert.ok(dpdpErase.scrubbedOrders >= 1);
+    const erasedOrder = dpdpErase.state.orders.find(o => o.id === created.order.id);
+    assert.strictEqual(erasedOrder.customerName, 'Erased Customer (DPDP)');
+    assert.strictEqual(erasedOrder.contact, '');
+    assert.ok(erasedOrder.items.length >= 2); // Financial items preserved for GST
 
     console.log('ALL ORDERFLOW SMOKE TESTS PASSED');
   } finally {

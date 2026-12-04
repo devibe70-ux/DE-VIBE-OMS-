@@ -214,9 +214,10 @@ function buildStaticSeed() {
     brandLock: {
       productName: 'OrderFlow',
       vendor: 'DE VIBE',
-      licenseType: 'Proprietary Commercial License — DE VIBE',
-      dpdpMode: 'Local-First On-Premise Storage (DPDP Safe)',
-      rebrandAllowed: false
+      licenseType: 'Open Source — MIT License (DE VIBE)',
+      dpdpMode: 'India Local-First Storage (DPDP Act 2023 Compliant)',
+      dataResidency: 'India (On-Device / Local Server Only)',
+      rebrandAllowed: true
     },
     stages: STAGES,
     stageNextHints: STAGE_NEXT_HINTS,
@@ -391,7 +392,17 @@ function buildStaticSeed() {
       expectedDays: { 'Order Placed': 2, 'Material Receipt': 1, 'Work in Progress': 5, 'Ready to Dispatch': 1 },
       appearance: { mode: 'light', palette: 'graphite', accent: 'purple' },
       upiId: 'devibe@upi',
-      businessPhone: '+91 93284 12916'
+      businessPhone: '+91 93284 12916',
+      compliance: {
+        dataResidency: 'India (On-Device / Local Server Only)',
+        businessLegalName: 'DE VIBE',
+        businessGstin: '',
+        grievanceOfficerName: 'Data Protection Officer',
+        grievanceOfficerEmail: '',
+        grievanceOfficerPhone: '+91 93284 12916',
+        retentionDays: 365,
+        consentNoticeText: 'Privacy Notice (DPDP Act 2023): We use your name, contact, and delivery details solely to process your order, share delivery updates, and issue GST/billing records. Reply ERASE anytime to anonymize personal details once delivered.'
+      }
     },
     backups: []
   };
@@ -543,8 +554,33 @@ async function api(path, options = {}) {
     if (body.appearance) Object.assign(appState.settings.appearance, body.appearance);
     if (body.upiId !== undefined) appState.settings.upiId = body.upiId;
     if (body.businessPhone !== undefined) appState.settings.businessPhone = body.businessPhone;
+    if (body.compliance) {
+      appState.settings.compliance = { ...(appState.settings.compliance || {}), ...body.compliance, dataResidency: 'India (On-Device / Local Server Only)' };
+    }
     saveStaticState();
     return { settings: appState.settings, state: appState };
+  }
+  if (path === '/api/customers/erase' && options.method === 'POST') {
+    const key = String(body.key || '').toLowerCase();
+    for (const o of appState.orders || []) {
+      if ([o.contact, o.socialHandle, o.customerName].some(v => String(v || '').toLowerCase() === key)) {
+        o.customerName = 'Erased Customer (DPDP)';
+        o.contact = '';
+        o.socialHandle = '';
+        o.notes = '[PII erased per DPDP Act 2023 Section 12; financial record retained for GST compliance]';
+        o.dpdpErasedAt = new Date().toISOString();
+      }
+    }
+    for (const m of appState.inbox || []) {
+      if ([m.contact, m.socialHandle, m.senderName].some(v => String(v || '').toLowerCase() === key)) {
+        m.senderName = 'Erased Customer (DPDP)';
+        m.contact = '';
+        m.socialHandle = '';
+        m.message = '[Message PII erased per DPDP Act 2023]';
+      }
+    }
+    saveStaticState();
+    return { erased: true, state: appState };
   }
   if (path === '/api/channels/whatsapp/request-otp') {
     const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -1329,12 +1365,18 @@ function renderCustomers() {
           <div><div class="fw-bold" style="color:${c.unpaid > 0 ? '#dc2626' : '#059669'}">${formatINR(c.unpaid)}</div><div class="text-xs text-muted">Unpaid</div></div>
         </div>
 
-        <div class="flex-row mt-2">
-          ${c.orders.slice(0, 4).map(o => `
-            <button class="btn btn-secondary btn-sm" data-open-order="${escapeHtml(o.id)}" type="button">
-              ${escapeHtml(o.id)} · ${formatShortDate(o.orderDate)} · ${escapeHtml(o.stage)}
-            </button>
-          `).join('')}
+        <div class="flex-between mt-2">
+          <div class="flex-row">
+            ${c.orders.slice(0, 4).map(o => `
+              <button class="btn btn-secondary btn-sm" data-open-order="${escapeHtml(o.id)}" type="button">
+                ${escapeHtml(o.id)} · ${formatShortDate(o.orderDate)} · ${escapeHtml(o.stage)}
+              </button>
+            `).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-secondary btn-sm" data-dpdp-export="${escapeHtml(c.contact !== '—' ? c.contact : c.name)}" type="button" title="DPDP Act Section 11: Export customer data">⬇ DPDP Export</button>
+            <button class="btn btn-danger btn-sm" data-dpdp-erase="${escapeHtml(c.contact !== '—' ? c.contact : c.name)}" type="button" title="DPDP Act Section 12: Erase PII while keeping GST totals">🗑 Erase PII</button>
+          </div>
         </div>
       </div>
     `).join('')}
@@ -1510,15 +1552,68 @@ function renderSettings() {
       </div>
     </div>
 
+    <div class="card mb-3">
+      <div class="flex-between mb-2">
+        <div>
+          <strong style="font-size:15px">🇮🇳 India Data Residency & DPDP Act 2023 Compliance</strong>
+          <div class="text-muted text-sm mt-1">All customer PII is stored strictly on-device in India (zero foreign cloud storage or third-party trackers).</div>
+        </div>
+        <span class="badge badge-profit">DPDP 2023 Ready</span>
+      </div>
+      <div class="grid-3 mb-2">
+        <div>
+          <label class="field-label">Data Residency</label>
+          <input class="input" value="${escapeHtml(s.compliance?.dataResidency || 'India (On-Device / Local Server Only)')}" readonly />
+        </div>
+        <div>
+          <label class="field-label">Business Legal Name</label>
+          <input class="input" id="comp-biz-name" value="${escapeHtml(s.compliance?.businessLegalName || 'DE VIBE')}" />
+        </div>
+        <div>
+          <label class="field-label">GSTIN (Optional)</label>
+          <input class="input" id="comp-gstin" placeholder="e.g. 24ABCDE1234F1Z5" value="${escapeHtml(s.compliance?.businessGstin || '')}" />
+        </div>
+      </div>
+      <div class="grid-4 mb-2">
+        <div>
+          <label class="field-label">Grievance Officer Name</label>
+          <input class="input" id="comp-go-name" value="${escapeHtml(s.compliance?.grievanceOfficerName || 'Data Protection Officer')}" />
+        </div>
+        <div>
+          <label class="field-label">Grievance Email</label>
+          <input class="input" id="comp-go-email" placeholder="privacy@yourbusiness.in" value="${escapeHtml(s.compliance?.grievanceOfficerEmail || '')}" />
+        </div>
+        <div>
+          <label class="field-label">Grievance Phone</label>
+          <input class="input" id="comp-go-phone" value="${escapeHtml(s.compliance?.grievanceOfficerPhone || s.businessPhone || '')}" />
+        </div>
+        <div>
+          <label class="field-label">PII Retention (Days)</label>
+          <input class="input" type="number" min="30" max="2920" id="comp-retention" value="${Number(s.compliance?.retentionDays || 365)}" />
+        </div>
+      </div>
+      <div class="mb-2">
+        <label class="field-label">Customer Consent Notice (DPDP Section 5)</label>
+        <textarea class="textarea" id="comp-consent-text">${escapeHtml(s.compliance?.consentNoticeText || '')}</textarea>
+      </div>
+      <div class="flex-row">
+        <button class="btn btn-primary btn-sm" id="btn-save-compliance" type="button">✓ Save Compliance & GST Settings</button>
+        <button class="btn btn-secondary btn-sm" id="btn-copy-consent" type="button">📋 Copy Privacy Notice</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="flex-between">
         <div>
-          <strong>🛡 Proprietary Commercial License & DPDP Act Compliance</strong>
+          <strong>🌍 Open Source (MIT License) & Marketing Promo Kit</strong>
           <div class="text-muted text-sm mt-1">
-            Licensed exclusively as <strong>OrderFlow by DE VIBE</strong>. Rebranding or white-label redistribution is disabled. All customer records remain strictly on-device.
+            Open-source software built for Indian small businesses & hosted free on GitHub Pages. Share or deploy freely under the MIT License.
           </div>
         </div>
-        <span class="badge badge-info">DE VIBE Protected</span>
+        <div class="flex-row">
+          <button class="btn btn-secondary btn-sm" id="btn-copy-promo" type="button">📣 Copy WhatsApp Promo Post</button>
+          <span class="badge badge-info">MIT Open Source</span>
+        </div>
       </div>
     </div>
   `;
@@ -1631,10 +1726,15 @@ function openOrderFormModal(existingOrder = null, prefill = null) {
         </div>
       </div>
 
-      <div class="mb-3">
+      <div class="mb-2">
         <label class="field-label">Notes</label>
         <textarea class="textarea" id="of-notes" placeholder="Colours, theme, names to write, anything to remember...">${escapeHtml(data.notes || '')}</textarea>
       </div>
+
+      <label class="flex-row mb-3" style="cursor:pointer">
+        <input type="checkbox" id="of-dpdp-consent" ${data.dpdpConsent !== false ? 'checked' : ''} />
+        <span class="text-xs text-muted">Customer consented to order & delivery processing (DPDP Act 2023 — India Local Storage)</span>
+      </label>
 
       <div class="flex-between" style="border-top:1px solid var(--border); padding-top:14px">
         <div>
@@ -1775,6 +1875,7 @@ function openOrderFormModal(existingOrder = null, prefill = null) {
       courierPartner: document.getElementById('of-courier').value.trim(),
       trackingNumber: document.getElementById('of-tracking').value.trim(),
       notes: document.getElementById('of-notes').value.trim(),
+      dpdpConsent: document.getElementById('of-dpdp-consent')?.checked ?? true,
       inboxMessageId: prefill?.inboxMessageId || null
     };
 
@@ -2325,6 +2426,40 @@ function bindViewEvents() {
     if (nextInp) { nextInp.focus(); nextInp.setSelectionRange(pos, pos); }
   });
 
+  container.querySelectorAll('[data-dpdp-export]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.dpdpExport;
+      if (runtimeMode === 'server') {
+        window.location.href = `/api/customers/export?key=${encodeURIComponent(key)}`;
+      } else {
+        const lower = key.toLowerCase();
+        const exportObj = {
+          exportedAt: new Date().toISOString(),
+          complianceAct: 'Digital Personal Data Protection Act, 2023 (India) — Section 11',
+          dataResidency: 'India (Browser Local Storage)',
+          orders: (appState.orders || []).filter(o => [o.contact, o.socialHandle, o.customerName].some(v => String(v || '').toLowerCase() === lower)),
+          inboxMessages: (appState.inbox || []).filter(m => [m.contact, m.socialHandle, m.senderName].some(v => String(v || '').toLowerCase() === lower))
+        };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' }));
+        a.download = `DPDP_Customer_Export_${Date.now()}.json`;
+        a.click();
+      }
+      showToast('DPDP customer data export downloaded');
+    });
+  });
+
+  container.querySelectorAll('[data-dpdp-erase]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.dpdpErase;
+      if (!confirm(`DPDP Right to Erasure: Scrub personal details (name, phone, handle, notes) for "${key}"? Financial order totals are kept anonymized for Indian GST compliance.`)) return;
+      const res = await api('/api/customers/erase', { method: 'POST', body: JSON.stringify({ key }) });
+      appState = res.state;
+      render();
+      showToast('Personal data erased per DPDP Act 2023');
+    });
+  });
+
   // Procurement
   document.getElementById('proc-search')?.addEventListener('input', e => {
     procSearch = e.target.value;
@@ -2391,6 +2526,38 @@ function bindViewEvents() {
     });
     appState = res.state;
     showToast('Payment defaults saved');
+  });
+
+  document.getElementById('btn-save-compliance')?.addEventListener('click', async () => {
+    const res = await api('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        compliance: {
+          businessLegalName: document.getElementById('comp-biz-name').value.trim(),
+          businessGstin: document.getElementById('comp-gstin').value.trim(),
+          grievanceOfficerName: document.getElementById('comp-go-name').value.trim(),
+          grievanceOfficerEmail: document.getElementById('comp-go-email').value.trim(),
+          grievanceOfficerPhone: document.getElementById('comp-go-phone').value.trim(),
+          retentionDays: Number(document.getElementById('comp-retention').value) || 365,
+          consentNoticeText: document.getElementById('comp-consent-text').value.trim()
+        }
+      })
+    });
+    appState = res.state;
+    render();
+    showToast('India DPDP & GST compliance settings saved');
+  });
+
+  document.getElementById('btn-copy-consent')?.addEventListener('click', async () => {
+    const txt = document.getElementById('comp-consent-text')?.value || appState.settings?.compliance?.consentNoticeText || '';
+    await navigator.clipboard?.writeText(txt).catch(() => {});
+    showToast('DPDP privacy notice copied to clipboard');
+  });
+
+  document.getElementById('btn-copy-promo')?.addEventListener('click', async () => {
+    const promo = `🚀 *Tired of Managing Orders, Customers & Procurement Manually?*\n\nRunning a small business is challenging enough. Managing orders, tracking customers, and handling procurement shouldn't add to your stress!\n\n*We have the digital solution for you!* 💡\n\nIntroducing a smart, fast, attractive, and easy-to-use *Order Management Software*, specially designed for small businesses.\n\n✅ Easy Order Management\n✅ Customer Management\n✅ Procurement Tracking\n✅ Fast & User-Friendly Interface\n✅ Affordable Pricing\n✅ Customised to Match Your Business Requirements\n\n*Your Business. Your Requirements. Our Digital Solution.*\n\nMake your business operations simpler, smarter, and more efficient!`;
+    await navigator.clipboard?.writeText(promo).catch(() => {});
+    showToast('WhatsApp/Insta promo message copied!');
   });
 
   document.getElementById('btn-download-xlsx')?.addEventListener('click', () => {
