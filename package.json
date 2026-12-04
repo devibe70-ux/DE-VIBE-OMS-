@@ -1,0 +1,13 @@
+{
+  "name": "orderflow-oms-devibe",
+  "version": "1.0.0",
+  "description": "OrderFlow by DE VIBE — Local-First Social Commerce OMS for WhatsApp, Instagram & Facebook",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node scripts/smoke_test.mjs"
+  },
+  "author": "DE VIBE",
+  "license": "PROPRIETARY"
+}
