@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light" data-palette="graphite" data-accent="purple">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrderFlow by DE VIBE — Social Commerce OMS</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="28" height="28">
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="currentColor" opacity="0.14" />
+            <rect x="8" y="9" width="20" height="4.5" rx="2.25" fill="currentColor" />
+            <rect x="8" y="16" width="14" height="4.5" rx="2.25" fill="currentColor" opacity="0.82" />
+            <rect x="8" y="23" width="10" height="4.5" rx="2.25" fill="currentColor" opacity="0.6" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">OrderFlow</div>
+          <div class="brand-sub">by DE VIBE · Local OMS</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◫</span><span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="inbox">
+          <span class="nav-icon">💬</span><span>Social Inbox</span>
+          <span class="nav-badge" id="nav-inbox-badge" hidden>0</span>
+        </button>
+        <button class="nav-item" data-view="orders">
+          <span class="nav-icon">📦</span><span>Orders</span>
+          <span class="nav-badge muted" id="nav-orders-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="board">
+          <span class="nav-icon">▥</span><span>Board</span>
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-icon">📅</span><span>Calendar</span>
+        </button>
+        <button class="nav-item" data-view="customers">
+          <span class="nav-icon">👥</span><span>Customers</span>
+        </button>
+        <button class="nav-item" data-view="procurement">
+          <span class="nav-icon">🧾</span><span>Procurement</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙</span><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="channel-mini-status" id="sidebar-channel-pills"></div>
+        <button class="theme-toggle-btn" id="sidebar-dark-toggle" type="button">
+          <span id="sidebar-dark-icon">🌙</span>
+          <span id="sidebar-dark-label">Dark mode</span>
+        </button>
+        <div class="dpdp-badge" title="All customer PII stays on this machine. Zero cloud upload.">
+          🛡 DPDP Local-Only Mode
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="page-title">Dashboard</h1>
+          <span class="page-subtitle" id="page-subtitle"></span>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="btn-paste-chat" type="button">✨ Paste WA/IG/FB Chat</button>
+          <button class="btn btn-primary" id="btn-new-order" type="button">+ New Order</button>
+        </div>
+      </header>
+
+      <div class="view-container" id="view-container"></div>
+    </main>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-card" id="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal</h2>
+        <button class="icon-btn" id="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
