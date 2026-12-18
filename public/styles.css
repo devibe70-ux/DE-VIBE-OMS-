@@ -404,15 +404,23 @@ body {
   font-weight: 700;
   white-space: nowrap;
 }
-.badge-profit { background: rgba(16, 185, 129, 0.14); color: #059669; }
-.badge-loss { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
-.badge-urgent { background: rgba(220, 38, 38, 0.13); color: #dc2626; }
-.badge-warn { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+.badge-profit { background: rgba(16, 185, 129, 0.14); color: #065f46; }
+.badge-loss { background: rgba(220, 38, 38, 0.14); color: #991b1b; }
+.badge-urgent { background: rgba(220, 38, 38, 0.13); color: #991b1b; }
+.badge-warn { background: rgba(217, 119, 6, 0.14); color: #92400e; }
 .badge-info { background: var(--accent-soft); color: var(--accent); }
 .badge-neutral { background: var(--bg-subtle); color: var(--text-muted); }
-.badge-wa { background: rgba(37, 211, 102, 0.15); color: #15803d; }
-.badge-ig { background: rgba(225, 48, 108, 0.13); color: #be185d; }
-.badge-fb { background: rgba(24, 119, 242, 0.13); color: #1d4ed8; }
+.badge-wa { background: rgba(37, 211, 102, 0.15); color: #166534; }
+.badge-ig { background: rgba(225, 48, 108, 0.13); color: #9d174d; }
+.badge-fb { background: rgba(24, 119, 242, 0.13); color: #1e40af; }
+
+html[data-mode="dark"] .badge-profit { color: #6ee7b7; }
+html[data-mode="dark"] .badge-loss,
+html[data-mode="dark"] .badge-urgent { color: #fca5a5; }
+html[data-mode="dark"] .badge-warn { color: #fcd34d; }
+html[data-mode="dark"] .badge-wa { color: #86efac; }
+html[data-mode="dark"] .badge-ig { color: #f9a8d4; }
+html[data-mode="dark"] .badge-fb { color: #93c5fd; }
 
 /* Chart */
 .chart-wrap { position: relative; margin-top: 10px; }
