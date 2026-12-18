@@ -670,16 +670,56 @@ function showToast(message, undoOrderId = null) {
   setTimeout(() => { toast.remove(); }, 6000);
 }
 
-// --- MODAL SYSTEM ---
+// --- MODAL SYSTEM (FOCUS TRAP + ESCAPE) ---
+let lastFocusedBeforeModal = null;
+
+function handleModalKeydown(e) {
+  const backdrop = document.getElementById('modal-backdrop');
+  if (!backdrop || backdrop.hidden) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeModal();
+    return;
+  }
+  if (e.key === 'Tab') {
+    const card = document.getElementById('modal-card');
+    const focusable = Array.from(
+      card.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter(el => el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+document.addEventListener('keydown', handleModalKeydown);
+
 function openModal(title, htmlContent) {
+  if (document.getElementById('modal-backdrop').hidden) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-body').innerHTML = htmlContent;
   document.getElementById('modal-backdrop').hidden = false;
+  const card = document.getElementById('modal-card');
+  const firstInput = card.querySelector('input:not([type="hidden"]), select, textarea, button');
+  if (firstInput) firstInput.focus();
 }
 
 function closeModal() {
   document.getElementById('modal-backdrop').hidden = true;
   document.getElementById('modal-body').innerHTML = '';
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+    lastFocusedBeforeModal = null;
+  }
 }
 
 // --- APPEARANCE APPLICATION ---
@@ -796,9 +836,9 @@ function renderDashboard() {
 
   return `
     <div class="month-nav">
-      <button class="btn btn-secondary btn-sm" id="dash-prev-month" type="button">‹</button>
+      <button class="btn btn-secondary btn-sm" id="dash-prev-month" type="button" aria-label="Previous month">‹</button>
       <div class="month-label">${escapeHtml(monthTitle(dashboardMonth))}</div>
-      <button class="btn btn-secondary btn-sm" id="dash-next-month" type="button">›</button>
+      <button class="btn btn-secondary btn-sm" id="dash-next-month" type="button" aria-label="Next month">›</button>
       <span class="text-muted text-sm">${runtimeMode === 'static' ? '· Browser Local Mode (GitHub Pages)' : '· Connected to Local OMS Server'}</span>
     </div>
 
@@ -832,7 +872,7 @@ function renderDashboard() {
       </div>
     </div>
 
-    <div class="pending-banner" id="dash-unpaid-banner">
+    <div class="pending-banner" id="dash-unpaid-banner" role="button" tabindex="0" aria-label="Payments still to receive: ${formatINR(unpaidTotal)} across ${unpaidOrders.length} orders. Activate to filter unpaid orders.">
       <div>
         <strong>💳 Payments still to receive</strong>
         <span class="text-muted text-sm"> (${unpaidOrders.length} orders, not fully in sales yet — click to view)</span>
@@ -862,7 +902,7 @@ function renderDashboard() {
         <span><span class="legend-dot" style="background:#ef4444"></span>Expenses</span>
       </div>
       <div class="chart-wrap">
-        <svg class="chart-svg" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="xMidYMid meet">
+        <svg class="chart-svg" role="img" aria-label="Sales and expenses for the last 6 months" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="xMidYMid meet">
           <line x1="10" y1="145" x2="${svgW - 10}" y2="145" stroke="currentColor" stroke-opacity="0.14" />
           ${barsSvg}
         </svg>
@@ -918,11 +958,11 @@ function renderInbox() {
           </div>
         ` : `
           <div class="text-muted text-sm mb-2">Verify your WhatsApp Business number with a 6-digit OTP.</div>
-          <input class="input mb-1" id="wa-phone-input" placeholder="e.g. +91 98250 11204" value="${escapeHtml(wa.phone || '')}" />
-          <input class="input mb-2" id="wa-biz-input" placeholder="Business name (optional)" value="${escapeHtml(wa.businessName || '')}" />
+          <input class="input mb-1" id="wa-phone-input" aria-label="WhatsApp Business phone number" placeholder="e.g. +91 98250 11204" value="${escapeHtml(wa.phone || '')}" />
+          <input class="input mb-2" id="wa-biz-input" aria-label="Business name" placeholder="Business name (optional)" value="${escapeHtml(wa.businessName || '')}" />
           ${wa.otpPending ? `
             <div class="flex-row mb-2">
-              <input class="input" id="wa-otp-input" placeholder="Enter 6-digit OTP" maxlength="6" />
+              <input class="input" id="wa-otp-input" aria-label="6-digit WhatsApp verification OTP" placeholder="Enter 6-digit OTP" maxlength="6" />
               <button class="btn btn-primary btn-sm" id="btn-wa-verify-otp" type="button">Verify OTP</button>
             </div>
           ` : ''}
@@ -1075,8 +1115,8 @@ function renderOrders() {
   return `
     <div class="filter-bar">
       <div class="filter-top">
-        <input class="input search-box" id="ord-search" placeholder="Search order ID, customer, phone, @handle, product, size..." value="${escapeHtml(orderFilters.search)}" />
-        <select class="select" id="ord-sort" style="width:200px">
+        <input class="input search-box" id="ord-search" aria-label="Search orders by ID, customer, phone, handle, product, or size" placeholder="Search order ID, customer, phone, @handle, product, size..." value="${escapeHtml(orderFilters.search)}" />
+        <select class="select" id="ord-sort" aria-label="Sort orders" style="width:200px">
           <option value="urgent" ${orderFilters.sort === 'urgent' ? 'selected' : ''}>Most urgent first</option>
           <option value="delivery" ${orderFilters.sort === 'delivery' ? 'selected' : ''}>Earliest delivery</option>
           <option value="newest" ${orderFilters.sort === 'newest' ? 'selected' : ''}>Newest orders</option>
@@ -1094,29 +1134,29 @@ function renderOrders() {
           ['delayed', 'Delayed'],
           ['unpaid', 'Payment pending']
         ].map(([k, lbl]) => `
-          <button class="chip ${orderFilters.quickChip === k ? 'active' : ''}" data-quick-chip="${k}" type="button">${lbl}</button>
+          <button class="chip ${orderFilters.quickChip === k ? 'active' : ''}" data-quick-chip="${k}" aria-pressed="${orderFilters.quickChip === k}" type="button">${lbl}</button>
         `).join('')}
         <span class="text-muted text-xs">| Channel:</span>
         ${['all', ...CHANNELS].map(c => `
-          <button class="chip ${orderFilters.channel === c ? 'active' : ''}" data-ch-chip="${c}" type="button">${c === 'all' ? 'All' : c}</button>
+          <button class="chip ${orderFilters.channel === c ? 'active' : ''}" data-ch-chip="${c}" aria-pressed="${orderFilters.channel === c}" type="button">${c === 'all' ? 'All' : c}</button>
         `).join('')}
       </div>
 
       <div class="filter-top">
-        <select class="select" id="ord-status-filter" style="width:175px">
+        <select class="select" id="ord-status-filter" aria-label="Filter by order status" style="width:175px">
           <option value="all">All statuses</option>
           ${STAGES.map(s => `<option value="${s}" ${orderFilters.status === s ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
-        <select class="select" id="ord-pay-filter" style="width:165px">
+        <select class="select" id="ord-pay-filter" aria-label="Filter by payment status" style="width:165px">
           <option value="all">Any payment</option>
           <option value="Pending" ${orderFilters.payment === 'Pending' ? 'selected' : ''}>Pending</option>
           <option value="Partial" ${orderFilters.payment === 'Partial' ? 'selected' : ''}>Partial</option>
           <option value="Paid" ${orderFilters.payment === 'Paid' ? 'selected' : ''}>Paid</option>
         </select>
-        <input class="input" type="date" id="ord-from" value="${escapeHtml(orderFilters.from)}" title="Delivery from" style="width:155px" />
-        <input class="input" type="date" id="ord-to" value="${escapeHtml(orderFilters.to)}" title="Delivery to" style="width:155px" />
+        <input class="input" type="date" id="ord-from" aria-label="Delivery date from" value="${escapeHtml(orderFilters.from)}" title="Delivery from" style="width:155px" />
+        <input class="input" type="date" id="ord-to" aria-label="Delivery date to" value="${escapeHtml(orderFilters.to)}" title="Delivery to" style="width:155px" />
         <label class="chip ${orderFilters.archived ? 'active' : ''}">
-          <input type="checkbox" id="ord-archived" ${orderFilters.archived ? 'checked' : ''} hidden /> Archived
+          <input type="checkbox" class="sr-only" id="ord-archived" ${orderFilters.archived ? 'checked' : ''} /> Archived
         </label>
         <button class="btn btn-ghost btn-sm" id="ord-clear" type="button">Clear filters</button>
         <span class="text-muted text-sm" style="margin-left:auto">${filtered.length} of ${totalUnarchived} orders</span>
@@ -1132,7 +1172,7 @@ function renderOrders() {
       const itemsText = (o.items || []).map(i => `${i.qty} × ${i.product}${i.size ? ` (${i.size})` : ''}`).join(', ');
 
       return `
-        <div class="order-card" data-open-order="${escapeHtml(o.id)}">
+        <div class="order-card" role="button" tabindex="0" aria-label="Open order ${escapeHtml(o.id)} for ${escapeHtml(o.customerName)}" data-open-order="${escapeHtml(o.id)}">
           <div class="order-card-head">
             <div>
               <div class="order-id-meta">${escapeHtml(o.id)} · ${formatShortDate(o.orderDate)}</div>
@@ -1198,7 +1238,7 @@ function renderBoard() {
               const bal = orderBalance(o);
               const summary = (o.items || []).map(i => `${i.qty}× ${i.product}`).join(', ');
               return `
-                <div class="kanban-card" draggable="true" data-drag-order="${escapeHtml(o.id)}" data-open-order="${escapeHtml(o.id)}">
+                <div class="kanban-card" role="button" tabindex="0" aria-label="Open order ${escapeHtml(o.id)} for ${escapeHtml(o.customerName)}" draggable="true" data-drag-order="${escapeHtml(o.id)}" data-open-order="${escapeHtml(o.id)}">
                   <div class="flex-between">
                     <span class="text-xs text-muted fw-bold">${escapeHtml(o.id)}</span>
                     ${channelBadgeHtml(o.channel)}
@@ -1259,9 +1299,9 @@ function renderCalendar() {
   return `
     <div class="flex-between mb-3">
       <div class="month-nav" style="margin-bottom:0">
-        <button class="btn btn-secondary btn-sm" id="cal-prev" type="button">‹</button>
+        <button class="btn btn-secondary btn-sm" id="cal-prev" type="button" aria-label="Previous month">‹</button>
         <div class="month-label">${escapeHtml(monthTitle(calendarMonth))}</div>
-        <button class="btn btn-secondary btn-sm" id="cal-next" type="button">›</button>
+        <button class="btn btn-secondary btn-sm" id="cal-next" type="button" aria-label="Next month">›</button>
       </div>
       <div class="flex-row text-xs">
         <span><span class="cal-dot dot-overdue">•</span> Overdue / today</span>
@@ -1275,7 +1315,7 @@ function renderCalendar() {
       <div class="cal-grid">
         ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="cal-day-header">${d}</div>`).join('')}
         ${cells.map(c => `
-          <div class="cal-cell ${c.inMonth ? '' : 'other-month'} ${selectedCalendarDay === c.iso ? 'selected' : ''}" data-cal-day="${c.iso}">
+          <div class="cal-cell ${c.inMonth ? '' : 'other-month'} ${selectedCalendarDay === c.iso ? 'selected' : ''}" role="button" tabindex="0" aria-pressed="${selectedCalendarDay === c.iso}" aria-label="${formatFullDate(c.iso)}, ${c.overdue + c.risk + c.ontrack + c.dispatched} deliveries" data-cal-day="${c.iso}">
             <div class="fw-bold text-sm">${c.day}</div>
             <div class="cal-dots">
               ${c.overdue ? `<span class="cal-dot dot-overdue">${c.overdue}</span>` : ''}
@@ -1291,7 +1331,7 @@ function renderCalendar() {
     <div class="card">
       <strong class="mb-2" style="display:block">Deliveries on ${formatFullDate(selectedCalendarDay)}</strong>
       ${dayList.length === 0 ? '<div class="text-muted text-sm">No deliveries scheduled for this date.</div>' : dayList.map(o => `
-        <div class="order-card" data-open-order="${escapeHtml(o.id)}">
+        <div class="order-card" role="button" tabindex="0" aria-label="Open order ${escapeHtml(o.id)} for ${escapeHtml(o.customerName)}" data-open-order="${escapeHtml(o.id)}">
           <div class="flex-between">
             <div>
               <strong>${escapeHtml(o.customerName)}</strong> ${channelBadgeHtml(o.channel)}
@@ -1342,7 +1382,7 @@ function renderCustomers() {
 
   return `
     <div class="flex-between mb-3">
-      <input class="input" id="cust-search" style="max-width:360px" placeholder="Search customer name or phone..." value="${escapeHtml(custSearch)}" />
+      <input class="input" id="cust-search" aria-label="Search customers by name or phone" style="max-width:360px" placeholder="Search customer name or phone..." value="${escapeHtml(custSearch)}" />
       <span class="text-muted text-sm">${customers.length} customers (auto-built from orders)</span>
     </div>
 
@@ -1418,8 +1458,8 @@ function renderProcurement() {
 
     <div class="flex-between mb-3">
       <div class="flex-row" style="flex:1">
-        <input class="input" id="proc-search" style="max-width:300px" placeholder="Search material or supplier..." value="${escapeHtml(procSearch)}" />
-        <select class="select" id="proc-month" style="width:175px">
+        <input class="input" id="proc-search" aria-label="Search procurement by material or supplier" style="max-width:300px" placeholder="Search material or supplier..." value="${escapeHtml(procSearch)}" />
+        <select class="select" id="proc-month" aria-label="Filter purchases by month" style="width:175px">
           <option value="all">All months</option>
           ${months.map(m => `<option value="${m}" ${procMonth === m ? 'selected' : ''}>${escapeHtml(monthTitle(m))}</option>`).join('')}
         </select>
@@ -1452,7 +1492,7 @@ function renderProcurement() {
                 <td>${escapeHtml(p.supplier || '—')}</td>
                 <td class="text-muted text-sm">${escapeHtml(p.notes || '')}</td>
                 <td>
-                  <button class="btn btn-ghost btn-sm" data-del-purchase="${escapeHtml(p.id)}" type="button">🗑</button>
+                  <button class="btn btn-ghost btn-sm" data-del-purchase="${escapeHtml(p.id)}" type="button" aria-label="Delete purchase ${escapeHtml(p.materialName)}">🗑</button>
                 </td>
               </tr>
             `;
@@ -1490,14 +1530,14 @@ function renderSettings() {
       <strong style="font-size:15px">Appearance</strong>
       <div class="field-label mt-2">Mode</div>
       <div class="flex-row mb-2">
-        <button class="btn btn-sm ${ap.mode === 'light' ? 'btn-primary' : 'btn-secondary'}" data-set-mode="light" type="button">☀ Light</button>
-        <button class="btn btn-sm ${ap.mode === 'dark' ? 'btn-primary' : 'btn-secondary'}" data-set-mode="dark" type="button">🌙 Dark</button>
+        <button class="btn btn-sm ${ap.mode === 'light' ? 'btn-primary' : 'btn-secondary'}" data-set-mode="light" aria-pressed="${ap.mode === 'light'}" type="button">☀ Light</button>
+        <button class="btn btn-sm ${ap.mode === 'dark' ? 'btn-primary' : 'btn-secondary'}" data-set-mode="dark" aria-pressed="${ap.mode === 'dark'}" type="button">🌙 Dark</button>
       </div>
 
       <div class="field-label mt-2">Colour palette (5 presets)</div>
       <div class="palette-grid mb-2">
         ${PALETTES.map(p => `
-          <button class="palette-card ${ap.palette === p.id ? 'active' : ''}" data-set-palette="${p.id}" type="button">
+          <button class="palette-card ${ap.palette === p.id ? 'active' : ''}" data-set-palette="${p.id}" aria-pressed="${ap.palette === p.id}" type="button">
             <div class="pal-bar pal-${p.id}"></div>
             <div class="fw-bold text-sm">${p.name}</div>
             <div class="text-xs text-muted">${p.desc}</div>
@@ -1508,7 +1548,7 @@ function renderSettings() {
       <div class="field-label mt-2">Accent colour (6 swatches)</div>
       <div class="accent-row">
         ${ACCENTS.map(ac => `
-          <button class="accent-swatch accent-${ac} ${ap.accent === ac ? 'active' : ''}" data-set-accent="${ac}" type="button" title="${ac}"></button>
+          <button class="accent-swatch accent-${ac} ${ap.accent === ac ? 'active' : ''}" data-set-accent="${ac}" aria-label="Accent colour: ${ac}" aria-pressed="${ap.accent === ac}" type="button" title="${ac}"></button>
         `).join('')}
       </div>
     </div>
@@ -1758,17 +1798,17 @@ function openOrderFormModal(existingOrder = null, prefill = null) {
     container.innerHTML = formItems.map((it, idx) => `
       <div class="grid-4 mb-1" style="align-items:end">
         <div>
-          <input class="input" data-it-field="product" data-idx="${idx}" placeholder="Product *" value="${escapeHtml(it.product)}" required />
+          <input class="input" data-it-field="product" data-idx="${idx}" aria-label="Product name, item ${idx + 1}" placeholder="Product *" value="${escapeHtml(it.product)}" required />
         </div>
         <div>
-          <input class="input" data-it-field="size" data-idx="${idx}" placeholder="Size (e.g. 300 g)" value="${escapeHtml(it.size || '')}" />
+          <input class="input" data-it-field="size" data-idx="${idx}" aria-label="Size or variant, item ${idx + 1}" placeholder="Size (e.g. 300 g)" value="${escapeHtml(it.size || '')}" />
         </div>
         <div>
-          <input class="input" type="number" min="1" data-it-field="qty" data-idx="${idx}" placeholder="Qty" value="${Number(it.qty) || 1}" required />
+          <input class="input" type="number" min="1" data-it-field="qty" data-idx="${idx}" aria-label="Quantity, item ${idx + 1}" placeholder="Qty" value="${Number(it.qty) || 1}" required />
         </div>
         <div class="flex-row">
-          <input class="input" type="number" min="0" data-it-field="unitPrice" data-idx="${idx}" placeholder="₹ Price" value="${Number(it.unitPrice) || 0}" required />
-          ${formItems.length > 1 ? `<button class="icon-btn" data-rm-item="${idx}" type="button">✕</button>` : ''}
+          <input class="input" type="number" min="0" data-it-field="unitPrice" data-idx="${idx}" aria-label="Unit price in rupees, item ${idx + 1}" placeholder="₹ Price" value="${Number(it.unitPrice) || 0}" required />
+          ${formItems.length > 1 ? `<button class="icon-btn" data-rm-item="${idx}" type="button" aria-label="Remove item ${idx + 1}">✕</button>` : ''}
         </div>
       </div>
     `).join('');
@@ -2239,11 +2279,19 @@ function openQuickPasteModal() {
 function bindViewEvents() {
   const container = document.getElementById('view-container');
 
-  // Common order card openers & quick actions
+  // Common order card openers & quick actions (click + Enter/Space keyboard support)
   container.querySelectorAll('[data-open-order]').forEach(el => {
-    el.addEventListener('click', e => {
+    const activate = e => {
       if (e.target.closest('[data-stop-prop="true"]')) return;
       openOrderDetailModal(el.dataset.openOrder);
+    };
+    el.addEventListener('click', activate);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target.closest('[data-stop-prop="true"]')) return;
+        e.preventDefault();
+        openOrderDetailModal(el.dataset.openOrder);
+      }
     });
   });
 
@@ -2273,10 +2321,17 @@ function bindViewEvents() {
   // Dashboard
   document.getElementById('dash-prev-month')?.addEventListener('click', () => { dashboardMonth = shiftMonth(dashboardMonth, -1); render(); });
   document.getElementById('dash-next-month')?.addEventListener('click', () => { dashboardMonth = shiftMonth(dashboardMonth, 1); render(); });
-  document.getElementById('dash-unpaid-banner')?.addEventListener('click', () => {
-    orderFilters.quickChip = 'unpaid';
-    switchView('orders');
-  });
+  const unpaidBanner = document.getElementById('dash-unpaid-banner');
+  if (unpaidBanner) {
+    const openUnpaid = () => {
+      orderFilters.quickChip = 'unpaid';
+      switchView('orders');
+    };
+    unpaidBanner.addEventListener('click', openUnpaid);
+    unpaidBanner.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUnpaid(); }
+    });
+  }
 
   // Inbox & Channels
   document.getElementById('btn-wa-send-otp')?.addEventListener('click', async () => {
@@ -2414,7 +2469,11 @@ function bindViewEvents() {
   document.getElementById('cal-prev')?.addEventListener('click', () => { calendarMonth = shiftMonth(calendarMonth, -1); render(); });
   document.getElementById('cal-next')?.addEventListener('click', () => { calendarMonth = shiftMonth(calendarMonth, 1); render(); });
   container.querySelectorAll('[data-cal-day]').forEach(cell => {
-    cell.addEventListener('click', () => { selectedCalendarDay = cell.dataset.calDay; render(); });
+    const selectDay = () => { selectedCalendarDay = cell.dataset.calDay; render(); };
+    cell.addEventListener('click', selectDay);
+    cell.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDay(); }
+    });
   });
 
   // Customers
@@ -2599,7 +2658,10 @@ function bindViewEvents() {
 function switchView(view) {
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.view === view);
+    const isActive = btn.dataset.view === view;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   render();
 }
