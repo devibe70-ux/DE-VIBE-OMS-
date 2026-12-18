@@ -16,7 +16,7 @@ html[data-mode="light"][data-palette="graphite"] {
   --bg-subtle: #f1f3f6;
   --border: #e5e7eb;
   --text: #111827;
-  --text-muted: #6b7280;
+  --text-muted: #59616f;
 }
 html[data-mode="light"][data-palette="sand"] {
   --bg-app: #faf7f2;
@@ -25,7 +25,7 @@ html[data-mode="light"][data-palette="sand"] {
   --bg-subtle: #f4efe6;
   --border: #e9e0d2;
   --text: #292218;
-  --text-muted: #786d5f;
+  --text-muted: #665c4f;
 }
 html[data-mode="light"][data-palette="slate"] {
   --bg-app: #f3f6fa;
